@@ -1,0 +1,19 @@
+EMCA – FORMULARIO MÓVIL PARA GITHUB PAGES + GOOGLE DRIVE
+
+CONTENIDO
+- index.html: interfaz móvil para publicar en GitHub Pages.
+- Code.gs: backend de Google Apps Script que crea PDF y añade el registro a Google Sheets.
+
+INSTALACIÓN
+1) Backend: entra en https://script.google.com y crea un proyecto. Sustituye Code.gs por el contenido de este Code.gs.
+2) Implementa > Nueva implementación > Aplicación web. Ejecutar como: tú. Acceso: según permita tu organización. Autoriza los permisos. Copia la URL terminada en /exec.
+3) Frontend: abre index.html y busca PEGA_AQUI_LA_URL_DE_TU_APLICACION_WEB_DE_APPS_SCRIPT. Sustituye el texto completo por la URL /exec que has copiado. Guarda.
+4) GitHub: crea un repositorio (por ejemplo emca-chequeo), sube index.html a la raíz. En Settings > Pages, configura Deploy from a branch, branch main y carpeta /(root). Guarda.
+5) GitHub mostrará una URL pública para abrir desde el móvil.
+
+IMPORTANTE
+- GitHub Pages publica una página web accesible mediante un enlace. No es un sistema privado de autenticación. No publiques datos clínicos ni identificativos de pacientes.
+- La información enviada se guarda en el Drive/Sheets de la cuenta que ejecuta Apps Script. Antes de uso laboral, confirma autorización de TIC/DPD y las políticas de la organización.
+- El formulario incluye firma dibujada, pero no es una firma electrónica cualificada.
+- El formulario sigue marcado como PROGRAMA EN PRUEBAS. Comprueba los apartados frente al documento oficial antes de usarlo.
+- No compartas la URL del backend ni el repositorio con datos o credenciales.

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <style>
+    :root{--blue:#1769aa;--pale:#eaf3fb;--line:#d8e0e8;--ink:#17212b;--muted:#607080}
+    *{box-sizing:border-box} body{margin:0;background:#f4f7fa;color:var(--ink);font:16px Arial,sans-serif}
+    header{background:#145b91;color:white;padding:18px 16px;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0002}
+    .test-banner{display:inline-block;margin-top:9px;padding:5px 9px;border-radius:6px;background:#fff0c2;color:#684900;font-size:11px;font-weight:800;letter-spacing:.35px}
+    footer{max-width:760px;margin:0 auto;padding:10px 14px 22px;text-align:center;color:#607080;font-size:12px}
+    h1{font-size:19px;margin:0 0 5px} header small{opacity:.9}
+    main{max-width:760px;margin:auto;padding:14px}
+    .card{background:white;border:1px solid var(--line);border-radius:14px;padding:15px;margin:0 0 13px;box-shadow:0 1px 3px #0000000a}
+    h2{font-size:17px;margin:0 0 12px;color:#164e78}
+    label{display:block;font-weight:600;font-size:13px;margin:10px 0 5px}
+    input,select,textarea{width:100%;padding:12px;border:1px solid #b9c6d2;border-radius:9px;font-size:16px;background:white;color:var(--ink)}
+    textarea{min-height:75px;resize:vertical}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .item{border-top:1px solid var(--line);padding:12px 0}
+    .item:first-of-type{border-top:0}.itemname{font-weight:600;font-size:14px;line-height:1.35;margin-bottom:8px}
+    .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .small{font-size:12px;color:var(--muted);font-weight:400}
+    .resolved{display:flex;align-items:center;gap:8px;margin:9px 0 0;font-size:13px;font-weight:500}
+    .resolved input{width:20px;height:20px}
+    .temp{margin-top:8px}
+    button{border:0;border-radius:10px;padding:14px 16px;font-weight:700;font-size:16px;cursor:pointer}
+    .primary{background:var(--blue);color:white;width:100%}.secondary{background:var(--pale);color:#164e78}
+    #signature{width:100%;height:150px;border:1px dashed #8293a3;border-radius:10px;background:#fff;touch-action:none}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    #message{padding:12px;border-radius:9px;margin:10px 0;display:none}
+    .ok{display:block!important;background:#e6f5eb;color:#145b2b}.err{display:block!important;background:#fff0ef;color:#9a2118}
+    .progress{height:6px;background:#dce5ed;border-radius:8px;overflow:hidden;margin-top:10px}.bar{height:100%;width:0;background:#77c49a}
+    @media(max-width:420px){main{padding:9px}.card{padding:12px}.grid{grid-template-columns:1fr 1fr}}
+  </style>
+</head>
+<body>
+<header><h1>EMCA · Hoja de chequeo enfermero</h1><small>Formulario móvil de revisión de equipo</small><div class="test-banner">⚠ PROGRAMA EN PRUEBAS</div><div class="progress"><div id="bar" class="bar"></div></div></header>
+<main>
+  <div class="card">
+    <h2>Datos del turno</h2>
+    <div class="grid">
+      <div><label>Centro *</label><input id="center" placeholder="Centro"></div>
+      <div><label>Unidad *</label><input id="unit" placeholder="Unidad"></div>
+      <div><label>Nombre enfermero/a *</label><input id="name" autocomplete="name"></div>
+      <div><label>Turno *</label><select id="shift"><option value="">Seleccionar</option><option>Mañana</option><option>Tarde</option><option>Noche</option><option>12 horas</option><option>Otro</option></select></div>
+      <div><label>Fecha turno *</label><input id="date" type="date"></div>
+      <div><label>Comunicación con CCU</label><input id="ccu" type="datetime-local"></div>
+    </div>
+  </div>
+  <div id="sections"></div>
+  <div class="card">
+    <h2>Observaciones generales</h2>
+    <textarea id="observations" placeholder="Anota incidencias, material pendiente, actuaciones..."></textarea>
+  </div>
+  <div class="card">
+    <h2>Firma enfermero/a *</h2>
+    <p class="small">Firma con el dedo o el lápiz sobre el recuadro.</p>
+    <canvas id="signature"></canvas>
+    <div style="margin-top:8px;text-align:right"><button class="secondary" type="button" onclick="clearSignature()">Borrar firma</button></div>
+  </div>
+  <div id="message"></div>
+  <iframe name="emcaSaveFrame" id="emcaSaveFrame" title="Guardado" style="display:none"></iframe>
+  <form id="emcaPostForm" method="post" target="emcaSaveFrame" style="display:none"><input type="hidden" name="payload" id="payloadField"></form>
+  <button id="save" class="primary" onclick="submitForm()">Guardar chequeo en Drive</button>
+  <p class="small" style="text-align:center;margin:12px 4px">Se generará un PDF individual y una fila en el histórico de Google Sheets.</p>
+</main>
+<footer>Programa en pruebas · Realizado <strong>BY MALONSO ENFERMERO</strong></footer>
+<script>
+const BACKEND_URL='PEGA_AQUI_LA_URL_DE_TU_APLICACION_WEB_DE_APPS_SCRIPT';
+window.addEventListener('message',e=>{if(!e.data||e.data.type!=='emca-result')return;const btn=document.getElementById('save');btn.disabled=false;btn.textContent='Guardar chequeo en Drive';const m=document.getElementById('message');if(e.data.ok){const r=e.data.result;m.className='ok';m.style.display='block';m.innerHTML='✓ '+r.message+'<br><br><a target="_blank" href="'+r.pdfUrl+'">Abrir PDF guardado</a><br><a target="_blank" href="'+r.sheetUrl+'">Abrir histórico de chequeos</a>';}else{showError({message:e.data.error||'No se pudo guardar.'});}});
+let sections=[{"name": "01. Monitor Desfibrilador", "items": ["01. Verifique el encendido", "02. Prueba de usuario satisfactoria", "03. Nivel de baterías satisfactorio", "04. Terapia eléctrica y monitorización", "05. Cables monitorización", "06. Cables monitorización precordial", "07. Electrodos Multifunción", "08. Palas desfibrilación adulto/pediátrica/neonat", "09. Fungibles electroterapia conforme a estocaje", "10. Sincronizar Hora Monitor/Sistema de Despacho", "11. Peso del Monitor Desfibrilador"]}, {"name": "02. Mochila Básica EMCA", "items": ["01. Peso y estocaje del material sanitario"]}, {"name": "03. Mochilas Avanzadas SUAP", "items": ["01. Peso y estocaje del material sanitario"]}, {"name": "04. Respirador Portátil ambulancia", "items": ["01. Prueba de usuario satisfactoria", "02. Autonomía de la batería"]}, {"name": "06. Aislamiento Vía Aérea", "items": ["01. Funcionamiento laringoscopio adultos", "02. Funcionamiento laringoscopio pediátrico", "03. Sistemas alternativos aislamiento de vía aérea"]}, {"name": "07. Respirador Manual", "items": ["01. Presencia balón autohinchable y accesorios"]}, {"name": "08. Pulsioxímetro (opcional)", "items": ["01. Prueba de usuario y nivel de baterías correcto"]}, {"name": "09. Nevera Ambulancia", "items": ["01. NEVERA UVI funcionando", "02. Temperatura Actual", "03. Temperatura Máxima", "04. Temperatura Mínima", "05. NEVERA 2ª UVI funcionando (opcional)", "06. Temperatura Actual", "07. Temperatura Máxima", "08. Temperatura Mínima"]}, {"name": "10. Calienta Sueros", "items": ["01. Verifique el encendido", "02. Temperatura actual"]}, {"name": "11. Glucómetro", "items": ["01. Verifique el encendido"]}, {"name": "12. Analizadores portátiles", "items": ["01. Verifique el encendido", "02. Tarjetas de medición", "03. Incidencia de medición"]}, {"name": "13. Documentación", "items": ["01. Registro Enfermería EMCA", "02. Estocaje del vehículo", "03. Estocaje de almacenes", "04. Formato de control de caducidades"]}, {"name": "14. Control de Estupefacientes", "items": ["01. Estupefacientes EMCA conforme a estocaje", "02. Estupefacientes almacén conforme a estocaje", "03. Control de estupefacientes"]}, {"name": "15. Otros", "items": ["01. Reposición EMCA", "02. EPIS", "03. Otros / observaciones"]}, {"name": "16. Tablet Historia Clínica Digital en Movilidad", "items": ["Tablet Historia Clínica Digital"]}], signatureDirty=false;
+const entries={};
+render();
+document.getElementById('date').value=new Date().toISOString().slice(0,10);
+
+function render(){
+ const root=document.getElementById('sections'); root.innerHTML='';
+ let total=0;
+ sections.forEach((s,si)=>{
+   const card=document.createElement('section');card.className='card';
+   const h=document.createElement('h2');h.textContent=s.name;card.appendChild(h);
+   s.items.forEach((item,i)=>{
+     total++;
+     const key=s.name+'|'+item+'|'+i;
+     const wrap=document.createElement('div');wrap.className='item';
+     const name=document.createElement('div');name.className='itemname';name.textContent=item;wrap.appendChild(name);
+     const controls=document.createElement('div');controls.className='controls';
+     const sel=document.createElement('select');sel.setAttribute('aria-label','Resultado '+item);
+     ['', 'Conforme','Fallo','No aplica'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v||'Seleccionar resultado';sel.appendChild(o)});
+     sel.onchange=()=>{entries[key]=entries[key]||{};entries[key].status=sel.value;updateProgress()};
+     controls.appendChild(sel);
+     const note=document.createElement('input');note.placeholder='Observación (opcional)';note.onchange=()=>{entries[key]=entries[key]||{};entries[key].note=note.value};controls.appendChild(note);
+     wrap.appendChild(controls);
+     if(/Temperatura/i.test(item)){
+       const temp=document.createElement('div');temp.className='temp';
+       const inp=document.createElement('input');inp.type='number';inp.step='0.1';inp.placeholder='Temperatura en °C';
+       inp.onchange=()=>{entries[key]=entries[key]||{};entries[key].temperature=inp.value};
+       temp.appendChild(inp);wrap.appendChild(temp);
+     }
+     const resolved=document.createElement('label');resolved.className='resolved';
+     const check=document.createElement('input');check.type='checkbox';check.onchange=()=>{entries[key]=entries[key]||{};entries[key].resolved=check.checked};
+     resolved.appendChild(check);resolved.append(' Solucionado por el DUE');wrap.appendChild(resolved);
+     card.appendChild(wrap);
+   });
+   root.appendChild(card);
+ });
+ window.totalItems=total;updateProgress();
+}
+function updateProgress(){
+ let done=Object.values(entries).filter(e=>e.status).length;
+ document.getElementById('bar').style.width=(done/(window.totalItems||1)*100)+'%';
+}
+const canvas=document.getElementById('signature'),ctx=canvas.getContext('2d');
+function resizeCanvas(){const r=canvas.getBoundingClientRect();const d=window.devicePixelRatio||1;canvas.width=r.width*d;canvas.height=r.height*d;ctx.scale(d,d);ctx.lineWidth=2.2;ctx.lineCap='round';ctx.strokeStyle='#142b40'}
+resizeCanvas();window.addEventListener('resize',()=>{if(!signatureDirty)resizeCanvas()});
+let drawing=false,last=null;
+function point(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointerdown',e=>{drawing=true;signatureDirty=true;last=point(e);canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=point(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p});
+canvas.addEventListener('pointerup',()=>drawing=false);canvas.addEventListener('pointercancel',()=>drawing=false);
+function clearSignature(){ctx.clearRect(0,0,canvas.width,canvas.height);signatureDirty=false}
+function showError(e){const m=document.getElementById('message');m.className='err';m.textContent=e.message||String(e);m.style.display='block'}
+function submitForm(){
+ const m=document.getElementById('message');m.style.display='none';
+ if(BACKEND_URL.includes('PEGA_AQUI')){showError({message:'Falta configurar la URL de Apps Script en Index.html.'});return;}
+ const meta={center:center.value.trim(),unit:unit.value.trim(),name:name.value.trim(),shift:shift.value,date:date.value,ccu:ccu.value};
+ if(!meta.center||!meta.unit||!meta.name||!meta.shift||!meta.date){showError({message:'Completa los campos obligatorios: centro, unidad, nombre, turno y fecha.'});return}
+ if(!signatureDirty){showError({message:'Añade la firma del enfermero/a antes de guardar.'});return}
+ const btn=document.getElementById('save');btn.disabled=true;btn.textContent='Guardando...';
+ const payload={meta,entries,observations:observations.value.trim(),signature:canvas.toDataURL('image/png')};
+ window.__emcaSaving=true;
+ document.getElementById('payloadField').value=JSON.stringify(payload);
+ const form=document.getElementById('emcaPostForm');
+ form.action=BACKEND_URL;
+ form.submit();
+}
+</script>
+</body></html>
